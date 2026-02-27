@@ -1,0 +1,206 @@
+/* OrderBook 容器 */
+.orderbook {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+/* 头部 */
+.orderbook-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  padding: 0 16px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.symbol {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.connection-status {
+  font-size: 12px;
+}
+
+.aggregation-select {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  outline: none;
+}
+
+.aggregation-select:focus {
+  border-color: #f0b90b;
+}
+
+/* 列标题 */
+.column-headers {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  height: 28px;
+  padding: 0 12px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.column-headers span:nth-child(2),
+.column-headers span:nth-child(3) {
+  text-align: right;
+}
+
+/* 订单行 */
+.order-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.1s;
+}
+
+.order-row:hover {
+  background-color: var(--bg-row-hover);
+}
+
+.depth-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  transition: width 150ms ease-out;
+}
+
+.order-price {
+  z-index: 1;
+  font-weight: 500;
+}
+
+.order-quantity {
+  z-index: 1;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+.order-total {
+  z-index: 1;
+  text-align: right;
+  color: var(--text-secondary);
+}
+
+/* 中间价 */
+.mid-price-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  background-color: var(--mid-price-bg);
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mid-price-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.mid-price-up {
+  color: var(--bid-color);
+}
+
+.mid-price-down {
+  color: var(--ask-color);
+}
+
+.mid-price-neutral {
+  color: var(--text-primary);
+}
+
+.spread-info {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* 加载状态 */
+.orderbook-loading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border-color);
+  border-top-color: #f0b90b;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error-text {
+  color: var(--ask-color);
+}
+
+/* 闪烁动画 */
+.flash-up {
+  animation: flash-green 300ms ease-out;
+}
+
+.flash-down {
+  animation: flash-red 300ms ease-out;
+}
+
+@keyframes flash-green {
+  0% {
+    background-color: rgba(14, 203, 129, 0.35);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes flash-red {
+  0% {
+    background-color: rgba(246, 70, 93, 0.35);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
