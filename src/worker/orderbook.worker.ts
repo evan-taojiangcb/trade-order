@@ -38,6 +38,8 @@ let pendingUpdate = false
 let coalesceTimer: ReturnType<typeof setTimeout> | null = null
 /** 更新计数器（用于定期上报统计信息） */
 let updateCount = 0
+/** 页面不可见时为 true，暂停向主线程发送快照 */
+let paused = false
 
 // ==================== 通信函数 ====================
 
@@ -59,10 +61,11 @@ function post(msg: WorkerToMainMessage): void {
  * 效果：无论 100ms 内来了多少次 WS 更新，最多只发射一次快照
  */
 function scheduleUpdate(): void {
+  if (paused) return           // 页面隐藏，不调度
   if (pendingUpdate) return    // 已经标记了，等定时器触发即可
   pendingUpdate = true
   if (coalesceTimer) return    // 定时器已经在跑
-  coalesceTimer = setTimeout(emitSnapshot, 250) // 300ms ≈ 3次/秒，视觉友好
+  coalesceTimer = setTimeout(emitSnapshot, 250)
 }
 
 /**
@@ -282,6 +285,20 @@ self.onmessage = (e: MessageEvent<MainToWorkerMessage>) => {
     case 'STOP':
       // 停止订单薄（断开连接 → 清理资源）
       stopOrderBook()
+      break
+    case 'PAUSE':
+      // 页面隐藏：取消待发的定时器，暂停后续调度
+      paused = true
+      if (coalesceTimer) {
+        clearTimeout(coalesceTimer)
+        coalesceTimer = null
+      }
+      pendingUpdate = false
+      break
+    case 'RESUME':
+      // 页面重新可见：立即发射一次最新快照，然后恢复正常调度
+      paused = false
+      emitSnapshot()
       break
     case 'SET_AGGREGATION':
       // 用户切换了聚合精度 → 立即触发一次快照重新计算

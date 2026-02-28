@@ -1,48 +1,25 @@
-/**
- * BidsPanel — 买盘虚拟列表组件
- *
- * 显示所有买入挂单（bids），使用 react-window v2 实现虚拟滚动。
- *
- * 与 AsksPanel 的区别：
- *   - 买盘不需要反转显示（数据本身就是从高到低排列，视觉上也是从高到低）
- *   - 不需要 useAutoScrollToMid（买盘顶部就是最优买价，天然在可视区域内）
- *   - 不需要 listRef（没有滚动控制需求）
- *
- * 买盘视觉顺序：
- *   index 0 → 最高买价（最优买价）← 在顶部，紧挨中间价
- *   index 1 → 次高买价
- *   ...
- *   index N → 最低买价
- *
- * react-window v2 API（同 AsksPanel）：
- *   - List<ExtraProps>：泛型传递额外 props
- *   - rowComponent + rowProps：行组件 + 行数据
- */
-
-import { useMemo, memo, type CSSProperties, type ReactElement } from 'react'
+import { useMemo, memo, useRef, useState, useCallback, type CSSProperties, type ReactElement } from 'react'
 import { List } from 'react-window'
 import { useOrderBookStore } from '../../store/orderbook-store'
 import { OrderRow } from './OrderRow'
 import { ROW_HEIGHT, OVERSCAN_COUNT } from '../../utils/constants'
+import { formatPrice, formatQuantity, formatVolume } from '../../utils/format'
 import type { PriceLevel } from '../../types/orderbook'
 
-/** 传给行组件的额外 props 类型 */
 interface BidRowExtraProps {
-  levels: PriceLevel[]  // 完整的买盘数据数组
-  maxTotal: number      // 最大累计值（用于计算深度条宽度）
+  levels: PriceLevel[]
+  maxTotal: number
+  onHover: (idx: number | null) => void
+  hoveredDataIndex: number | null
 }
 
-/**
- * 买盘行渲染组件
- *
- * 与卖盘的区别：直接用 index 取数据，不需要反转
- *   index=0 → levels[0] → 最高买价（最优价，显示在顶部）
- */
 function BidRowComponent({
   index,
   style,
   levels,
   maxTotal,
+  onHover,
+  hoveredDataIndex,
 }: {
   index: number
   style: CSSProperties
@@ -52,17 +29,26 @@ function BidRowComponent({
     role: 'listitem'
   }
 } & BidRowExtraProps): ReactElement | null {
-  const level = levels[index]  // 直接用 index，不需要反转
+  const level = levels[index]
   if (!level) return null
 
+  // 买盘不反转：index=0 = 最优买价，从 0 到 hoveredDataIndex 范围高亮
+  const isSelected = hoveredDataIndex !== null && index <= hoveredDataIndex
+
   return (
-    <div style={style}>
+    <div
+      style={style}
+      onMouseEnter={() => onHover(index)}
+      onMouseLeave={() => onHover(null)}
+    >
       <OrderRow
         price={level.price}
         quantity={level.quantity}
         total={level.total}
+        volume={level.volume}
         maxTotal={maxTotal}
         side="bid"
+        isSelected={isSelected}
       />
     </div>
   )
@@ -75,24 +61,67 @@ export const BidsPanel = memo(function BidsPanel({
   height: number
   width: number
 }) {
-  // 从 store 取买盘数据
   const bids = useOrderBookStore((s) => s.snapshot?.bids ?? [])
   const maxTotal = useOrderBookStore((s) => s.snapshot?.maxTotal ?? 1)
 
-  // 缓存行 props
+  const [hoveredDataIndex, setHoveredDataIndex] = useState<number | null>(null)
+  const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  const handleHover = useCallback((idx: number | null) => {
+    setHoveredDataIndex(idx)
+  }, [])
+
+  function handleMouseMove(e: React.MouseEvent) {
+    if (!panelRef.current) return
+    const rect = panelRef.current.getBoundingClientRect()
+    setTooltipPos({ x: rect.right + 8, y: e.clientY })
+  }
+
   const rowProps = useMemo(
-    () => ({ levels: bids, maxTotal }),
-    [bids, maxTotal],
+    () => ({ levels: bids, maxTotal, onHover: handleHover, hoveredDataIndex }),
+    [bids, maxTotal, handleHover, hoveredDataIndex],
   )
 
+  const hoveredLevel = hoveredDataIndex !== null ? (bids[hoveredDataIndex] ?? null) : null
+  const avgPrice =
+    hoveredLevel && hoveredLevel.total > 0
+      ? hoveredLevel.totalVolume / hoveredLevel.total
+      : 0
+
   return (
-    <List<BidRowExtraProps>
-      style={{ height, width }}
-      rowCount={bids.length}
-      rowHeight={ROW_HEIGHT}
-      rowComponent={BidRowComponent}
-      rowProps={rowProps}
-      overscanCount={OVERSCAN_COUNT}
-    />
+    <div
+      ref={panelRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => setHoveredDataIndex(null)}
+    >
+      <List<BidRowExtraProps>
+        style={{ height, width }}
+        rowCount={bids.length}
+        rowHeight={ROW_HEIGHT}
+        rowComponent={BidRowComponent}
+        rowProps={rowProps}
+        overscanCount={OVERSCAN_COUNT}
+      />
+      {hoveredLevel && (
+        <div
+          className="order-tooltip"
+          style={{ left: tooltipPos.x, top: tooltipPos.y - 40 }}
+        >
+          <div className="tooltip-row">
+            <span>均价</span>
+            <span>≈ {formatPrice(avgPrice)}</span>
+          </div>
+          <div className="tooltip-row">
+            <span>合计 BTC</span>
+            <span>{formatQuantity(hoveredLevel.total)}</span>
+          </div>
+          <div className="tooltip-row">
+            <span>合计 USDT</span>
+            <span>{formatVolume(hoveredLevel.totalVolume)}</span>
+          </div>
+        </div>
+      )}
+    </div>
   )
 })

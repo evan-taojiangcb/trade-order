@@ -86,6 +86,11 @@
   background-color: var(--bg-row-hover);
 }
 
+/* 聚合范围高亮：从最优价到悬浮行（比 :hover 的 #2b3139 略暗） */
+.order-row-selected {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
 .depth-bar {
   position: absolute;
   top: 0;
@@ -176,6 +181,36 @@
 
 .error-text {
   color: var(--ask-color);
+}
+
+/* 行 Hover Tooltip — position 由组件内联 style 指定（position: fixed） */
+.order-tooltip {
+  position: fixed;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+  z-index: 10;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  line-height: 1.8;
+}
+
+.tooltip-row span:first-child {
+  color: var(--text-secondary);
+}
+
+.tooltip-row span:last-child {
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 /* 闪烁动画 */

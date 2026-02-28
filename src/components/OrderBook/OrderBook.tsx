@@ -60,7 +60,7 @@ export function OrderBook({ width = 400, height = 800 }: OrderBookProps) {
       <div className="column-headers">
         <span>价格</span>
         <span>数量</span>
-        <span>累计</span>
+        <span>成交额</span>
       </div>
 
       {/* 条件渲染：加载中 / 错误 / 正常数据 */}

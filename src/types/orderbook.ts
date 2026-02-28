@@ -18,6 +18,10 @@ export interface PriceLevel {
   quantity: number
   /** 累计数量：从最佳价格到当前价格的数量总和，用于计算深度条宽度 */
   total: number
+  /** 该价位的成交额：price × quantity（单行的 USDT 价值） */
+  volume: number
+  /** 累计成交额：从最佳价格到当前价格的 USDT 总价值 */
+  totalVolume: number
 }
 
 /**

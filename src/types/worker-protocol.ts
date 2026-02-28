@@ -22,6 +22,8 @@ import type { AggregationTick, ConnectionState, OrderBookSnapshot } from './orde
 export type MainToWorkerMessage =
   | { type: 'START'; payload: { symbol: string; depthLimit: number } }
   | { type: 'STOP' }
+  | { type: 'PAUSE' }   // 页面隐藏：停止向主线程发送快照
+  | { type: 'RESUME' }  // 页面可见：立即发射一次快照并恢复调度
   | { type: 'SET_AGGREGATION'; payload: { tick: AggregationTick } }
   | { type: 'SET_MAX_LEVELS'; payload: { maxLevels: number } }
 

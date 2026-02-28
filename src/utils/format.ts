@@ -40,3 +40,17 @@ export function formatQuantity(qty: number): string {
   if (qty >= 1) return qty.toFixed(5)
   return qty.toFixed(6)
 }
+
+/**
+ * 格式化成交额（USDT 金额）
+ *
+ * 规则：
+ *   >= 1M  → 缩写为 "1.23M"
+ *   >= 1K  → 缩写为 "1.23K"
+ *   其他   → 2 位小数（如 131.05）
+ */
+export function formatVolume(vol: number): string {
+  if (vol >= 1_000_000) return (vol / 1_000_000).toFixed(2) + 'M'
+  if (vol >= 1_000) return (vol / 1_000).toFixed(2) + 'K'
+  return vol.toFixed(2)
+}

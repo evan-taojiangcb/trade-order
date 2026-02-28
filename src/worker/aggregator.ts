@@ -51,12 +51,18 @@ export function aggregateAsks(
 
   // 第 4 步：计算累计量（从最佳价格往外累加）+ 还原真实价格
   let cumulative = 0
+  let cumulativeVolume = 0
   return sorted.map(([bucketKey, quantity]) => {
+    const price = bucketKey / scale // 整数桶号还原为浮点价格：982001 / 10 = 98200.1
+    const volume = price * quantity
     cumulative += quantity
+    cumulativeVolume += volume
     return {
-      price: bucketKey / scale, // 整数桶号还原为浮点价格：982001 / 10 = 98200.1
+      price,
       quantity,
-      total: cumulative, // 累计量，用于深度条计算
+      total: cumulative,        // 累计量，用于深度条计算
+      volume,                   // 该档位的 USDT 成交额
+      totalVolume: cumulativeVolume, // 累计 USDT 成交额，用于 tooltip
     }
   })
 }
@@ -91,12 +97,18 @@ export function aggregateBids(
     .slice(0, maxLevels)
 
   let cumulative = 0
+  let cumulativeVolume = 0
   return sorted.map(([bucketKey, quantity]) => {
+    const price = bucketKey / scale
+    const volume = price * quantity
     cumulative += quantity
+    cumulativeVolume += volume
     return {
-      price: bucketKey / scale,
+      price,
       quantity,
       total: cumulative,
+      volume,
+      totalVolume: cumulativeVolume,
     }
   })
 }

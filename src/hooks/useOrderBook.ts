@@ -4,38 +4,34 @@
  * 这是连接 React 组件和 Worker 的"开关"。
  * 组件挂载时启动 Worker，卸载时停止 Worker。
  *
- * 工作原理：
- *   1. 从 store 中读取当前交易对（symbol）
- *   2. useEffect 中调用 startWorker(symbol) → Worker 开始连接币安
- *   3. 组件卸载时（或 symbol 变化时）调用 stopWorker() → 清理资源
- *   4. symbol 变化时，先停旧的再启新的（useEffect 的清理机制保证）
- *
- * 使用方式：
- *   在 OrderBook 主组件中调用一次即可：
- *   ```tsx
- *   function OrderBook() {
- *     useOrderBook()  // 启动 Worker，组件卸载时自动停止
- *     ...
- *   }
- *   ```
+ * 页面可见性处理：
+ *   - 页面隐藏（最小化/切标签）→ 暂停快照发送，减少不可见渲染的 CPU 消耗
+ *   - 页面重新激活 → 立即发射最新快照，用户看到的第一帧是实时数据
  */
 
 import { useEffect } from 'react'
 import { useOrderBookStore } from '../store/orderbook-store'
-import { startWorker, stopWorker } from '../store/worker-bridge'
+import { startWorker, stopWorker, pauseWorker, resumeWorker } from '../store/worker-bridge'
 import { DEFAULT_DEPTH_LIMIT } from '../utils/constants'
 
 export function useOrderBook(): void {
-  // 用选择器订阅 symbol，symbol 变化时触发重渲染 → useEffect 重新执行
   const symbol = useOrderBookStore((s) => s.symbol)
 
   useEffect(() => {
-    // 挂载/symbol 变化 → 启动 Worker
     startWorker(symbol, DEFAULT_DEPTH_LIMIT)
+    return () => stopWorker()
+  }, [symbol])
 
-    // 清理函数：卸载/symbol 变化 → 停止旧 Worker
-    return () => {
-      stopWorker()
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        pauseWorker()
+      } else {
+        resumeWorker()
+      }
     }
-  }, [symbol])  // 依赖 symbol：交易对变化时重新连接
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
 }

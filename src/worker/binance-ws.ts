@@ -63,13 +63,12 @@ export class BinanceWsClient {
       try {
         // JSON.parse 是 Worker 中最大的 CPU 开销，但通常 < 0.1ms
         const data = JSON.parse(event.data as string) as BinanceDepthUpdate
-          console.log('[WS raw]', data.e)  // 临时加这行，看实际收到的 e 字段
         if (data.e === 'depthUpdate') {
-          this._onMessage(data) // 传给引擎处理
+          this._onMessage(data)
         }
-      } catch (err) {
-    console.error('[WS parse error]', event.data, err)  // 临时加这行
-  }
+      } catch {
+        // JSON 解析失败（正常情况不应发生），静默跳过
+      }
     }
 
     // 连接关闭 — 如果不是主动断开，尝试重连

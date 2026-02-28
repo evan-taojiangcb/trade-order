@@ -126,6 +126,16 @@ export function stopWorker(): void {
   worker = null
 }
 
+/** 页面隐藏时调用 — 停止 Worker 向主线程发送快照（节省 CPU） */
+export function pauseWorker(): void {
+  postToWorker({ type: 'PAUSE' })
+}
+
+/** 页面重新可见时调用 — Worker 立即发射一次最新快照 */
+export function resumeWorker(): void {
+  postToWorker({ type: 'RESUME' })
+}
+
 /**
  * 切换聚合精度 — 转发到 Worker 重新计算快照
  *
