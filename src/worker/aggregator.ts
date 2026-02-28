@@ -31,40 +31,50 @@ export function aggregateAsks(
   tick: number,
   maxLevels: number,
 ): PriceLevel[] {
-  // 第 1 步：计算缩放因子（tick=0.1 → scale=10, tick=0.01 → scale=100）
-  const scale = Math.round(1 / tick)
-
-  // 第 2 步：遍历所有原始价格，分配到整数桶中
   const buckets = new Map<number, number>() // 整数桶号 → 合并后的数量
-  for (const [priceStr, qty] of rawMap) {
-    const price = parseFloat(priceStr)
-    // 卖盘向上取整：98200.01 * 10 = 982000.1 → ceil = 982001
-    const bucketKey = Math.ceil(price * scale)
-    // 同桶的数量累加
-    buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
-  }
 
-  // 第 3 步：排序（卖盘升序 = 最佳卖价在前）→ 只取前 maxLevels 个
-  const sorted = Array.from(buckets.entries())
-    .sort((a, b) => a[0] - b[0]) // 升序
-    .slice(0, maxLevels)
-
-  // 第 4 步：计算累计量（从最佳价格往外累加）+ 还原真实价格
-  let cumulative = 0
-  let cumulativeVolume = 0
-  return sorted.map(([bucketKey, quantity]) => {
-    const price = bucketKey / scale // 整数桶号还原为浮点价格：982001 / 10 = 98200.1
-    const volume = price * quantity
-    cumulative += quantity
-    cumulativeVolume += volume
-    return {
-      price,
-      quantity,
-      total: cumulative,        // 累计量，用于深度条计算
-      volume,                   // 该档位的 USDT 成交额
-      totalVolume: cumulativeVolume, // 累计 USDT 成交额，用于 tooltip
+  if (tick < 1) {
+    // tick < 1（如 0.01、0.1）：用整数缩放避免浮点漂移
+    // tick=0.1 → scale=10；price=98200.01 * 10=982000.1 → ceil=982001
+    const scale = Math.round(1 / tick)
+    for (const [priceStr, qty] of rawMap) {
+      const price = parseFloat(priceStr)
+      const bucketKey = Math.ceil(price * scale)
+      buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
     }
-  })
+    const sorted = Array.from(buckets.entries())
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, maxLevels)
+    let cumulative = 0
+    let cumulativeVolume = 0
+    return sorted.map(([bucketKey, quantity]) => {
+      const price = bucketKey / scale
+      const volume = price * quantity
+      cumulative += quantity
+      cumulativeVolume += volume
+      return { price, quantity, total: cumulative, volume, totalVolume: cumulativeVolume }
+    })
+  } else {
+    // tick >= 1（如 1、10、50、100）：直接除以 tick 分桶，还原时乘回来
+    // tick=10：price=43215 → ceil(43215/10)=4322 → 4322*10=43220
+    for (const [priceStr, qty] of rawMap) {
+      const price = parseFloat(priceStr)
+      const bucketKey = Math.ceil(price / tick)
+      buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
+    }
+    const sorted = Array.from(buckets.entries())
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, maxLevels)
+    let cumulative = 0
+    let cumulativeVolume = 0
+    return sorted.map(([bucketKey, quantity]) => {
+      const price = bucketKey * tick
+      const volume = price * quantity
+      cumulative += quantity
+      cumulativeVolume += volume
+      return { price, quantity, total: cumulative, volume, totalVolume: cumulativeVolume }
+    })
+  }
 }
 
 /**
@@ -81,34 +91,48 @@ export function aggregateBids(
   tick: number,
   maxLevels: number,
 ): PriceLevel[] {
-  const scale = Math.round(1 / tick)
   const buckets = new Map<number, number>()
 
-  for (const [priceStr, qty] of rawMap) {
-    const price = parseFloat(priceStr)
-    // 买盘向下取整：98100.99 * 10 = 981009.9 → floor = 981009
-    const bucketKey = Math.floor(price * scale)
-    buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
-  }
-
-  // 买盘降序排列（最高买价在前 = 最佳买价）
-  const sorted = Array.from(buckets.entries())
-    .sort((a, b) => b[0] - a[0]) // 降序
-    .slice(0, maxLevels)
-
-  let cumulative = 0
-  let cumulativeVolume = 0
-  return sorted.map(([bucketKey, quantity]) => {
-    const price = bucketKey / scale
-    const volume = price * quantity
-    cumulative += quantity
-    cumulativeVolume += volume
-    return {
-      price,
-      quantity,
-      total: cumulative,
-      volume,
-      totalVolume: cumulativeVolume,
+  if (tick < 1) {
+    // tick < 1（如 0.01、0.1）：用整数缩放避免浮点漂移
+    // tick=0.1 → scale=10；price=98100.99 * 10=981009.9 → floor=981009
+    const scale = Math.round(1 / tick)
+    for (const [priceStr, qty] of rawMap) {
+      const price = parseFloat(priceStr)
+      const bucketKey = Math.floor(price * scale)
+      buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
     }
-  })
+    const sorted = Array.from(buckets.entries())
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, maxLevels)
+    let cumulative = 0
+    let cumulativeVolume = 0
+    return sorted.map(([bucketKey, quantity]) => {
+      const price = bucketKey / scale
+      const volume = price * quantity
+      cumulative += quantity
+      cumulativeVolume += volume
+      return { price, quantity, total: cumulative, volume, totalVolume: cumulativeVolume }
+    })
+  } else {
+    // tick >= 1（如 1、10、50、100）：直接除以 tick 分桶，还原时乘回来
+    // tick=10：price=43215 → floor(43215/10)=4321 → 4321*10=43210
+    for (const [priceStr, qty] of rawMap) {
+      const price = parseFloat(priceStr)
+      const bucketKey = Math.floor(price / tick)
+      buckets.set(bucketKey, (buckets.get(bucketKey) ?? 0) + qty)
+    }
+    const sorted = Array.from(buckets.entries())
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, maxLevels)
+    let cumulative = 0
+    let cumulativeVolume = 0
+    return sorted.map(([bucketKey, quantity]) => {
+      const price = bucketKey * tick
+      const volume = price * quantity
+      cumulative += quantity
+      cumulativeVolume += volume
+      return { price, quantity, total: cumulative, volume, totalVolume: cumulativeVolume }
+    })
+  }
 }

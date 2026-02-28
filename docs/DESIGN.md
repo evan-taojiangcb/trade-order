@@ -206,18 +206,43 @@ react-window 工作原理：
   98200.10  → 1.0 BTC
 
 聚合到 tick = 0.1（每一毛一档）：
-  98200.1   → 0.5 + 0.3 + 0.2 = 1.0 BTC   (0.01~0.09 合并)
-  98200.1   → 1.0 BTC                       (0.10 单独)
-  最终：98200.1 → 2.0 BTC
+  最终：98200.1 → 0.5 + 0.3 + 0.2 + 1.0 = 2.0 BTC
 
 聚合到 tick = 1（每一块一档）：
   98200     → 全部合并 = 2.0 BTC
-
-算法：
-  scale = Math.round(1 / tick)           // tick=0.1 → scale=10
-  bucket = Math.floor(price * scale)     // 整数化，避免浮点漂移
-  同一 bucket 的数量加在一起
 ```
+
+算法分两个分支（分支依据：tick 是否 < 1）：
+
+**分支一：tick < 1（如 0.01、0.1）— 整数缩放避免浮点漂移**
+```
+scale = Math.round(1 / tick)            // tick=0.1 → scale=10
+
+Asks（卖盘）用 ceil：
+  bucketKey = Math.ceil(price * scale)  // 98200.01 * 10=982000.1 → ceil=982001
+  price = bucketKey / scale             // 982001 / 10 = 98200.1
+
+Bids（买盘）用 floor：
+  bucketKey = Math.floor(price * scale) // 98100.99 * 10=981009.9 → floor=981009
+  price = bucketKey / scale             // 981009 / 10 = 98100.9
+```
+
+**分支二：tick >= 1（如 1、10、50、100）— 直接除以 tick 分桶**
+```
+Asks（卖盘）用 ceil：
+  bucketKey = Math.ceil(price / tick)   // price=43215, tick=10 → ceil(4321.5)=4322
+  price = bucketKey * tick              // 4322 * 10 = 43220
+
+Bids（买盘）用 floor：
+  bucketKey = Math.floor(price / tick)  // price=43215, tick=10 → floor(4321.5)=4321
+  price = bucketKey * tick              // 4321 * 10 = 43210
+```
+
+**为什么 Asks 用 ceil、Bids 用 floor？**
+- Asks（卖盘）向上取整：卖价档位不会被低估，保护卖方
+- Bids（买盘）向下取整：买价档位不会被高估，保护买方
+
+同一 bucket 的数量加在一起，最后按 Asks 升序、Bids 降序排列，取前 N 档。
 
 ---
 
